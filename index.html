@@ -170,6 +170,9 @@
                                 <!-- Dynamic Choice Buttons -->
                             </div>
                         </div>
+
+                        <!-- Result Container (Separated so question DOM isn't destroyed) -->
+                        <div id="tree-result-container" class="hidden"></div>
                     </div>
 
                     <!-- Flow History Path -->
@@ -961,17 +964,26 @@
             if (targetId) {
                 state.treeCurrentCity = CLIMATE_DATA.find(c => c.id === targetId) || CLIMATE_DATA[0];
             } else {
-                // 未解放の都市を優先的にピックアップ（全員解放済みならランダム）
-                const lockedList = CLIMATE_DATA.filter(d => !state.unlockedCities.has(d.id));
+                // 未解放の都市を優先的にピックアップ（現在の都市と連続しないようにする）
+                const candidates = CLIMATE_DATA.filter(d => !state.treeCurrentCity || d.id !== state.treeCurrentCity.id);
+                const lockedList = candidates.filter(d => !state.unlockedCities.has(d.id));
+                
                 if (lockedList.length > 0 && Math.random() < 0.8) {
                     state.treeCurrentCity = lockedList[Math.floor(Math.random() * lockedList.length)];
+                } else if (candidates.length > 0) {
+                    state.treeCurrentCity = candidates[Math.floor(Math.random() * candidates.length)];
                 } else {
-                    state.treeCurrentCity = CLIMATE_DATA[Math.floor(Math.random() * CLIMATE_DATA.length)];
+                    state.treeCurrentCity = CLIMATE_DATA[0];
                 }
             }
 
             state.treeCurrentNodeKey = 'start';
             state.treeHistory = [];
+
+            // 質問エリアを表示し、結果エリアを隠す
+            document.getElementById('tree-question-container').classList.remove('hidden');
+            document.getElementById('tree-result-container').classList.add('hidden');
+            document.getElementById('tree-step-badge').innerText = 'Step 1';
 
             // Display Info
             document.getElementById('tree-city-title').innerText = `分析対象都市: ${state.treeCurrentCity.city} (${state.treeCurrentCity.country})`;
@@ -992,11 +1004,12 @@
             state.treeCurrentNodeKey = nodeKey;
             const node = DECISION_TREE[nodeKey];
 
+            document.getElementById('tree-step-badge').innerText = `Step ${state.treeHistory.length + 1}`;
             document.getElementById('tree-question-title').innerText = node.title;
             document.getElementById('tree-question-desc').innerText = node.desc;
 
             const optionsBox = document.getElementById('tree-answers-box');
-            optionsBox.innerHTML = node.options.map((opt, idx) => `
+            optionsBox.innerHTML = node.options.map((opt) => `
                 <button onclick="handleTreeChoice('${opt.next || ''}', '${opt.result || ''}', '${opt.label}')" 
                     class="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition font-medium text-xs sm:text-sm text-slate-800 flex items-center justify-between group">
                     <span>${opt.label}</span>
@@ -1013,7 +1026,13 @@
             if (resultKey) {
                 // Final Decision Reached!
                 const isCorrect = resultKey === state.treeCurrentCity.koppen;
-                const container = document.getElementById('tree-question-container');
+                const questionContainer = document.getElementById('tree-question-container');
+                const resultContainer = document.getElementById('tree-result-container');
+
+                questionContainer.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+                document.getElementById('tree-step-badge').innerText = '判定完了';
+                updateTreeHistoryUI();
 
                 if (isCorrect) {
                     state.score += 150;
@@ -1022,7 +1041,7 @@
                     state.unlockedCities.add(state.treeCurrentCity.id);
                     confetti({ particleCount: 50, spread: 60 });
 
-                    container.innerHTML = `
+                    resultContainer.innerHTML = `
                         <div class="bg-emerald-50 border border-emerald-300 p-5 rounded-2xl text-center space-y-3">
                             <div class="w-12 h-12 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
                                 <i class="fa-solid fa-check"></i>
@@ -1039,7 +1058,7 @@
                     `;
                 } else {
                     state.streak = 0;
-                    container.innerHTML = `
+                    resultContainer.innerHTML = `
                         <div class="bg-rose-50 border border-rose-300 p-5 rounded-2xl text-center space-y-3">
                             <div class="w-12 h-12 bg-rose-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
                                 <i class="fa-solid fa-xmark"></i>
@@ -1047,7 +1066,10 @@
                             <h4 class="text-lg font-bold text-rose-900">判定不一致... 到達: ${resultKey}</h4>
                             <p class="text-xs text-rose-700">${state.treeCurrentCity.city} の実際の気候区分は <strong>${state.treeCurrentCity.koppen} (${state.treeCurrentCity.koppenName})</strong> でした。</p>
                             <p class="text-xs bg-white p-3 rounded-xl border border-rose-200 text-slate-600 text-left">${state.treeCurrentCity.points}</p>
-                            <button onclick="loadTreeQuestion()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-6 rounded-xl shadow text-xs transition">再挑戦する</button>
+                            <div class="flex flex-wrap justify-center gap-2 pt-1">
+                                <button onclick="loadTreeQuestion('${state.treeCurrentCity.id}')" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">同じ都市に再挑戦</button>
+                                <button onclick="loadTreeQuestion()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">別の都市へ進む</button>
+                            </div>
                         </div>
                     `;
                 }
