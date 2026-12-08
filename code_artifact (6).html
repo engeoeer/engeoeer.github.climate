@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雨温図＆ケッペン気候区分 パズルラボ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        },
+                        climate: {
+                            A: '#e11d48', // 熱帯 (赤)
+                            B: '#d97706', // 乾燥帯 (黄/茶)
+                            C: '#16a34a', // 温帯 (緑)
+                            D: '#0284c7', // 亜寒帯 (青)
+                            E: '#9333ea'  // 寒帯 (紫)
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Zen Maru Gothic"', '"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                    <i class="fa-solid font-bold fa-cloud-sun-rain text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-teal-200 bg-clip-text text-transparent">雨温図×ケッペン区分 Lab</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">グラフを解読して世界の気候の謎を解き明かそう！</p>
+                </div>
+            </div>
+
+            <!-- Stats & Navigation -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <!-- 難易度（初級・中級・上級）切替バッジ -->
+                <button id="difficulty-badge" onclick="openStartModeModal()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-1.5 text-xs sm:text-sm transition" title="クリックで難易度を変更">
+                    <i id="difficulty-icon" class="fa-solid fa-seedling text-emerald-400"></i>
+                    <span id="difficulty-text" class="font-bold text-emerald-400">初級（ヒントあり）</span>
+                </button>
+                <!-- 図鑑解放カウント -->
+                <div class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-2 text-xs sm:text-sm">
+                    <i class="fa-solid fa-book-bookmark text-emerald-400"></i>
+                    <span class="text-slate-400 hidden sm:inline">図鑑:</span>
+                    <span id="unlocked-display" class="font-bold text-emerald-400 text-base">0/14</span>
+                </div>
+                <div class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-2 text-xs sm:text-sm">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <span class="text-slate-400 hidden sm:inline">Score:</span>
+                    <span id="score-display" class="font-bold text-amber-400 text-base">0</span>
+                </div>
+                <div class="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-2 text-xs sm:text-sm">
+                    <i class="fa-solid fa-fire text-orange-500"></i>
+                    <span class="text-slate-400 hidden sm:inline">Streak:</span>
+                    <span id="streak-display" class="font-bold text-orange-400 text-base">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mode Tabs -->
+    <div class="bg-white border-b border-slate-200 shadow-sm sticky top-16 z-40">
+        <div class="max-w-7xl mx-auto px-4 flex space-x-2 sm:space-x-6 overflow-x-auto custom-scrollbar text-sm font-semibold">
+            <button id="tab-tree" onclick="switchMode('tree')" class="py-3.5 px-4 border-b-2 border-brand-600 text-brand-600 flex items-center space-x-2 whitespace-nowrap transition-colors">
+                <i class="fa-solid fa-diagram-project"></i>
+                <span>1. ケッペン判定シミュレーター</span>
+            </button>
+            <button id="tab-atlas" onclick="switchMode('atlas')" class="py-3.5 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center space-x-2 whitespace-nowrap transition-colors">
+                <i class="fa-solid fa-book-atlas"></i>
+                <span>2. 世界の雨温図・気候図鑑</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== MODE 1: KÖPPEN DECISION TREE (SIMULATOR) ==================== -->
+        <section id="mode-tree" class="space-y-6">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl p-4 sm:p-6 shadow-lg">
+                <h2 class="text-xl sm:text-2xl font-bold">ケッペン判定ツリー・ステップシミュレーター</h2>
+                <p class="text-emerald-100 text-xs sm:text-sm mt-1">雨温図のデータ（最寒月・最暖月の平均気温、年降水量、乾季パターン）を1ステップずつ計測・質問に答えて気候区分を確定させましょう。</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Chart Area -->
+                <div class="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800" id="tree-city-title">対象都市: ----</h3>
+                        <button onclick="loadTreeQuestion()" class="text-xs text-brand-600 font-semibold hover:underline">別の都市にチェンジ</button>
+                    </div>
+                    <!-- 視覚ヒント解説バナー（ヒントありモード時のみ表示） -->
+                    <div id="tree-visual-hint-banner" class="hidden mb-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-eye text-emerald-600 shrink-0"></i>
+                        <span id="tree-visual-hint-text">ヒント表示中</span>
+                    </div>
+                    <div class="relative w-full h-[320px] bg-slate-50/50 p-2 rounded-xl border border-slate-100">
+                        <canvas id="treeChart"></canvas>
+                    </div>
+
+                    <!-- Key Weather Metrics Summary Box -->
+                    <div id="tree-metrics-summary" class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">最寒月気温</span>
+                            <span id="metric-min-temp" class="font-bold text-slate-700 text-sm">-- ℃</span>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">最暖月気温</span>
+                            <span id="metric-max-temp" class="font-bold text-slate-700 text-sm">-- ℃</span>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">年降水量</span>
+                            <span id="metric-annual-rain" class="font-bold text-slate-700 text-sm">-- mm</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Decision Steps -->
+                <div class="lg:col-span-6 bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                            <span id="tree-step-badge" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">Step 1</span>
+                            <span class="text-xs text-slate-400">ケッペン気候区分フローチャート</span>
+                        </div>
+
+                        <!-- Current Step Question -->
+                        <div id="tree-question-container" class="space-y-4">
+                            <h4 id="tree-question-title" class="text-base sm:text-lg font-bold text-slate-800">ステップ1: 樹木が生育できる気候か？</h4>
+                            <p id="tree-question-desc" class="text-xs sm:text-sm text-slate-600">最暖月の平均気温が 10℃ 以上ありますか？または乾燥限界以上の降水量がありますか？</p>
+
+                            <!-- Options Container -->
+                            <div id="tree-answers-box" class="space-y-2.5 pt-2">
+                                <!-- Dynamic Choice Buttons -->
+                            </div>
+                        </div>
+
+                        <!-- Result Container -->
+                        <div id="tree-result-container" class="hidden"></div>
+                    </div>
+
+                    <!-- Flow History Path -->
+                    <div id="tree-history-wrapper" class="mt-6 pt-4 border-t border-slate-100">
+                        <span class="text-xs font-bold text-slate-400 block mb-2">判定ログ経路</span>
+                        <div id="tree-path-history" class="flex flex-wrap gap-1.5 text-xs text-slate-600">
+                            <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">スタート</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== MODE 1.5: ADVANCED 4-CHOICE QUIZ (上級モード) ==================== -->
+        <section id="mode-advanced" class="hidden space-y-6">
+            <div class="bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-700 text-white rounded-2xl p-4 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-400 text-slate-900 text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider">上級 2段階チャレンジ</span>
+                        <h2 class="text-xl sm:text-2xl font-bold">気候区分 ＆ 世界地図から都市を特定せよ！</h2>
+                    </div>
+                    <p class="text-indigo-100 text-xs sm:text-sm mt-1">【問題1】雨温図から気候区分を①〜④で選択 → 【問題2】世界地図上のピン①〜④から該当都市を特定しよう！</p>
+                </div>
+                <button onclick="loadAdvancedQuestion()" class="self-start sm:self-center bg-white/15 hover:bg-white/25 text-white border border-white/30 px-4 py-2 rounded-xl text-xs font-bold transition shrink-0">
+                    <i class="fa-solid fa-shuffle mr-1.5"></i>別の問題へ
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Secret Chart Area -->
+                <div class="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                            <span id="adv-city-title">対象都市: ？？？（シークレット）</span>
+                        </h3>
+                        <span id="adv-stage-tag" class="text-xs font-bold text-purple-600 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">問題 1 / 2</span>
+                    </div>
+
+                    <div class="relative w-full h-[320px] bg-slate-50/50 p-2 rounded-xl border border-slate-100">
+                        <canvas id="advChart"></canvas>
+                    </div>
+
+                    <!-- Key Weather Metrics Summary Box -->
+                    <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">最寒月気温</span>
+                            <span id="adv-metric-min-temp" class="font-bold text-slate-700 text-sm">-- ℃</span>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">最暖月気温</span>
+                            <span id="adv-metric-max-temp" class="font-bold text-slate-700 text-sm">-- ℃</span>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <span class="text-slate-400 block mb-0.5">年降水量</span>
+                            <span id="adv-metric-annual-rain" class="font-bold text-slate-700 text-sm">-- mm</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2-Step 4-Choice Options & World Map Area -->
+                <div class="lg:col-span-6 bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                            <span id="adv-step-badge" class="bg-purple-100 text-purple-800 text-xs font-bold px-3 py-1 rounded-full">問題1：ケッペン気候区分</span>
+                            <span class="text-xs text-slate-400">全2問クリアで図鑑解放！</span>
+                        </div>
+
+                        <!-- Step 1: 気候区分4択 -->
+                        <div id="adv-step1-container" class="space-y-4">
+                            <h4 class="text-base sm:text-lg font-bold text-slate-800">問題1. この雨温図の「ケッペンの気候区分」はどれ？</h4>
+                            <p class="text-xs sm:text-sm text-slate-500">最寒月気温・最暖月気温・降水パターンを読み取り、①〜④から選択してください。</p>
+
+                            <div id="adv-step1-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                                <!-- ①〜④ 気候区分選択肢 -->
+                            </div>
+                        </div>
+
+                        <!-- Step 2: 地図上から都市4択 -->
+                        <div id="adv-step2-container" class="hidden space-y-3">
+                            <div id="adv-step1-feedback" class="text-xs px-3 py-2 rounded-xl font-bold"></div>
+                            <h4 class="text-base sm:text-lg font-bold text-slate-800">問題2. この雨温図が示す都市は地図上の ①〜④ のどこ？</h4>
+                            <p class="text-xs text-slate-500">北半球か南半球か（7月と1月の気温差）、大陸の西岸・東岸・内陸の立地から選びましょう。</p>
+
+                            <!-- インタラクティブ世界地図（正距円筒図法 SVG） -->
+                            <div class="relative w-full rounded-xl overflow-hidden border border-slate-300 bg-sky-100 shadow-inner">
+                                <svg viewBox="0 0 360 180" class="w-full h-auto block select-none">
+                                    <!-- 海背景 -->
+                                    <rect width="360" height="180" fill="#dbeafe" />
+                                    <!-- 緯線・経線 -->
+                                    <line x1="0" y1="90" x2="360" y2="90" stroke="#ef4444" stroke-width="0.6" stroke-dasharray="3,2" opacity="0.7" />
+                                    <line x1="0" y1="66.5" x2="360" y2="66.5" stroke="#93c5fd" stroke-width="0.4" stroke-dasharray="2,2" />
+                                    <line x1="0" y1="113.5" x2="360" y2="113.5" stroke="#93c5fd" stroke-width="0.4" stroke-dasharray="2,2" />
+                                    <line x1="180" y1="0" x2="180" y2="180" stroke="#93c5fd" stroke-width="0.4" />
+                                    <!-- 大陸シルエット（経度+180, 90-緯度 座標系） -->
+                                    <g fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.6" stroke-linejoin="round">
+                                        <!-- 北アメリカ -->
+                                        <polygon points="12,20 45,18 95,18 118,30 105,48 85,68 72,76 62,64 52,48 35,34 15,28" />
+                                        <!-- グリーンランド -->
+                                        <polygon points="122,8 152,8 148,26 132,28" />
+                                        <!-- 南アメリカ -->
+                                        <polygon points="98,80 120,82 145,98 135,124 114,146 105,144 102,112 94,92" />
+                                        <!-- ユーラシア -->
+                                        <polygon points="170,48 175,30 195,18 245,14 310,18 350,24 342,38 318,46 312,62 292,76 284,90 272,82 256,78 244,66 226,64 212,56 196,52 180,54" />
+                                        <!-- 日本列島 -->
+                                        <polygon points="316,47 322,47 320,56 314,57" />
+                                        <!-- インドネシア・フィリピン -->
+                                        <polygon points="278,88 302,88 306,96 280,96" />
+                                        <!-- アフリカ -->
+                                        <polygon points="165,58 192,56 214,68 230,80 218,104 202,125 196,124 188,102 178,86 162,78" />
+                                        <!-- オーストラリア -->
+                                        <polygon points="294,104 328,102 334,122 316,130 295,122" />
+                                        <!-- 南極 -->
+                                        <polygon points="0,165 360,165 360,180 0,180" />
+                                    </g>
+                                    <text x="6" y="88" font-size="5" fill="#dc2626" font-weight="bold">赤道 (0°)</text>
+                                </svg>
+                                <!-- ピンオーバーレイコンテナ -->
+                                <div id="adv-map-pins" class="absolute inset-0"></div>
+                            </div>
+
+                            <!-- 地図上の ①〜④ 選択ボタン -->
+                            <div id="adv-step2-choices" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                                <!-- ①〜④ 地図ピン選択ボタン -->
+                            </div>
+                        </div>
+
+                        <!-- Result Container -->
+                        <div id="adv-result-container" class="hidden"></div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                        <span><i class="fa-solid fa-compass mr-1 text-purple-500"></i>赤道より南（南半球）は7〜8月が冬になります</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== MODE 2: CLIMATE ATLAS ==================== -->
+        <section id="mode-atlas" class="hidden space-y-6">
+            <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-2xl p-4 sm:p-6 shadow-lg flex flex-col md:flex-row justify-between md:items-center gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-xl sm:text-2xl font-bold">世界のケッペン気候区分・雨温図図鑑</h2>
+                        <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i>自動保存対応
+                        </span>
+                    </div>
+                    <p class="text-slate-300 text-xs sm:text-sm mt-1">シミュレーターで判定に成功すると図鑑が解放されます。記録はブラウザに自動保存されます。</p>
+                </div>
+
+                <!-- Climate Category Filter & Reset -->
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0" id="atlas-filter-btns">
+                    <button onclick="filterAtlas('ALL')" class="bg-brand-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">すべて</button>
+                    <button onclick="filterAtlas('A')" class="bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">熱帯 (A)</button>
+                    <button onclick="filterAtlas('B')" class="bg-amber-500/20 text-amber-300 hover:bg-amber-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">乾燥帯 (B)</button>
+                    <button onclick="filterAtlas('C')" class="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">温帯 (C)</button>
+                    <button onclick="filterAtlas('D')" class="bg-sky-500/20 text-sky-300 hover:bg-sky-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">亜寒帯 (D)</button>
+                    <button onclick="filterAtlas('E')" class="bg-purple-500/20 text-purple-300 hover:bg-purple-500 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">寒帯 (E)</button>
+                    <button onclick="openResetModal()" class="ml-1 bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition border border-slate-600" title="図鑑データとスコアを初期化">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>リセット
+                    </button>
+                </div>
+            </div>
+
+            <!-- Atlas Cards Grid -->
+            <div id="atlas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Dynamically Populated Atlas Cards -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for Detailed City View in Atlas -->
+    <div id="atlas-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                    <span id="modal-koppen-tag" class="inline-block px-2.5 py-1 rounded-md text-xs font-black text-white bg-brand-600 mb-1">Af</span>
+                    <h3 id="modal-city-name" class="text-xl font-extrabold text-slate-800">シンガポール (シンガポール)</h3>
+                </div>
+                <button onclick="closeAtlasModal()" class="text-slate-400 hover:text-slate-600 text-xl p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="h-64 relative bg-slate-50 p-2 rounded-xl border border-slate-200">
+                <canvas id="modalChart"></canvas>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100">
+                    <h4 class="font-bold text-indigo-900 mb-1.5 flex items-center"><i class="fa-solid fa-magnifying-glass-chart mr-1.5 text-indigo-600"></i>気候区分の判定ポイント</h4>
+                    <p id="modal-判定-point" class="text-slate-700 leading-relaxed"></p>
+                </div>
+                <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-100">
+                    <h4 class="font-bold text-emerald-900 mb-1.5 flex items-center"><i class="fa-solid fa-tree mr-1.5 text-emerald-600"></i>植生・土壌・農業の特色</h4>
+                    <p id="modal-vegetation" class="text-slate-700 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Mode Selection Overlay (初級・中級・上級 選択画面) -->
+    <div id="start-mode-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl space-y-6 border border-slate-100 max-h-[92vh] overflow-y-auto">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-brand-500/30 mx-auto mb-3">
+                    <i class="fa-solid fa-cloud-sun-rain text-2xl"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-800">雨温図×ケッペン区分 Lab</h2>
+                <p class="text-xs sm:text-sm text-slate-500">学習レベルに合わせて3つのモードから選んでスタートしよう！</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 初級（ヒントあり） -->
+                <button onclick="selectDifficulty('beginner')" class="text-left p-5 rounded-2xl border-2 border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 transition shadow-sm hover:shadow-md group flex flex-col justify-between space-y-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">初級</span>
+                            <i class="fa-solid fa-seedling text-xl text-emerald-500 group-hover:scale-110 transition"></i>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-slate-800">ヒントあり判定</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">各ステップで見るべきポイント（10℃ライン・最寒月・冬季降水量・最暖月）を緑色のガイドで表示します。</p>
+                    </div>
+                    <div class="text-xs font-bold text-emerald-700 flex items-center justify-end pt-2 border-t border-emerald-200/60">
+                        <span>初級で始める</span>
+                        <i class="fa-solid fa-arrow-right ml-1.5 group-hover:translate-x-1 transition"></i>
+                    </div>
+                </button>
+
+                <!-- 中級（ヒントなし雨温図判定） -->
+                <button onclick="selectDifficulty('intermediate')" class="text-left p-5 rounded-2xl border-2 border-slate-200 hover:border-brand-500 bg-white hover:bg-brand-50/30 transition shadow-sm hover:shadow-md group flex flex-col justify-between space-y-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="bg-brand-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">中級</span>
+                            <i class="fa-solid fa-graduation-cap text-xl text-brand-500 group-hover:scale-110 transition"></i>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-slate-800">ヒントなし判定</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">ガイド表示なしで雨温図の数値やグラフの形だけを手がかりに、自分の力で気候区分を判定します。</p>
+                    </div>
+                    <div class="text-xs font-bold text-brand-600 flex items-center justify-end pt-2 border-t border-slate-100">
+                        <span>中級で始める</span>
+                        <i class="fa-solid fa-arrow-right ml-1.5 group-hover:translate-x-1 transition"></i>
+                    </div>
+                </button>
+
+                <!-- 上級（雨温図から4択で場所を選ぶ問題） -->
+                <button onclick="selectDifficulty('advanced')" class="text-left p-5 rounded-2xl border-2 border-purple-300 hover:border-purple-600 bg-purple-50/30 hover:bg-purple-50 transition shadow-sm hover:shadow-md group flex flex-col justify-between space-y-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="bg-purple-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">上級</span>
+                            <i class="fa-solid fa-earth-americas text-xl text-purple-600 group-hover:scale-110 transition"></i>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-slate-800">気候区分＆地図当て</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">【問題1】雨温図から気候区分を①〜④で選択し、【問題2】該当する都市の場所を世界地図上の①〜④から特定します。</p>
+                    </div>
+                    <div class="text-xs font-bold text-purple-700 flex items-center justify-end pt-2 border-t border-purple-200/60">
+                        <span>上級に挑む</span>
+                        <i class="fa-solid fa-arrow-right ml-1.5 group-hover:translate-x-1 transition"></i>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Reset Confirmation Modal (No confirm() used) -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-800">進行データをリセットしますか？</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">これまでに解放した図鑑の履歴、スコア、連続正解数がすべて初期状態（0）に戻ります。この操作は取り消せません。</p>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition">
+                    キャンセル
+                </button>
+                <button onclick="confirmResetProgress()" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-500 shadow transition">
+                    リセットする
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==================== STORAGE CONFIG ==================== */
+        const STORAGE_KEY = 'koppens_climate_lab_save_v1';
+
+        /* ==================== GLOBAL DATA DEFINITIONS ==================== */
+        const CLIMATE_DATA = [
+            {
+                id: 'singapore',
+                city: 'シンガポール',
+                country: 'シンガポール',
+                koppen: 'Af',
+                koppenName: '熱帯雨林気候',
+                group: 'A',
+                lat: 1.3,
+                lon: 103.8,
+                temps: [26.8, 27.1, 27.6, 28.0, 28.3, 28.3, 27.9, 27.9, 27.6, 27.6, 27.1, 26.8],
+                precip: [230, 110, 170, 150, 170, 130, 150, 150, 160, 190, 250, 290],
+                hint: '最寒月平均気温が18℃以上あり、一年を通して降水量が多く乾季がない。',
+                points: '最寒月平均気温 26.8℃ (≥18℃)、年間降水量約2,160mm。最小月降水量が110mmで60mm以上あるためAfに分類。',
+                vegetation: '熱帯雨林（ジャングル）。常緑広葉樹が多層に繁茂。スコールが頻繁に発生。ラテライト土壌。'
+            },
+            {
+                id: 'bangkok',
+                city: 'バンコク',
+                country: 'タイ',
+                koppen: 'Aw',
+                koppenName: 'サバナ気候',
+                group: 'A',
+                lat: 13.7,
+                lon: 100.5,
+                temps: [27.0, 28.3, 29.5, 30.5, 29.9, 29.5, 29.0, 28.8, 28.3, 28.1, 27.8, 26.5],
+                precip: [10, 20, 30, 110, 220, 180, 170, 200, 340, 240, 50, 10],
+                hint: '最寒月が18℃以上。冬（乾季）にほとんど雨が降らない明確な乾湿の差がある。',
+                points: '夏は南西モンスーンで多雨（雨季）、冬は北東モンスーンで乾燥（乾季: 12月〜2月）。',
+                vegetation: 'サバナ（長草草原に疎林が点在）。コーヒー、サトウキビの栽培など。'
+            },
+            {
+                id: 'cairo',
+                city: 'カイロ',
+                country: 'エジプト',
+                koppen: 'BW',
+                koppenName: '砂漠気候',
+                group: 'B',
+                lat: 30.0,
+                lon: 31.2,
+                temps: [13.6, 14.9, 17.6, 21.3, 25.2, 27.8, 28.8, 28.8, 26.7, 23.5, 19.3, 15.0],
+                precip: [5, 4, 3, 1, 1, 0, 0, 0, 0, 1, 3, 6],
+                hint: '年間を通して極めて降水量が少なく、年降水量が乾燥限界の半分未満。',
+                points: '年総降水量がわずか25mm程度。日較差（昼と夜の気温差）が非常に大きい。',
+                vegetation: '砂漠植物（ワジ沿いやオアシスに限定）。オアシス農業（ナツメヤシ、小麦）。'
+            },
+            {
+                id: 'ulaanbaatar',
+                city: 'ウランバートル',
+                country: 'モンゴル',
+                koppen: 'BS',
+                koppenName: 'ステップ気候',
+                group: 'B',
+                lat: 47.9,
+                lon: 106.9,
+                temps: [-21.6, -16.4, -6.8, 2.7, 10.4, 16.2, 18.6, 16.5, 9.6, 0.8, -10.9, -18.7],
+                precip: [2, 2, 3, 8, 15, 50, 90, 70, 30, 8, 4, 3],
+                hint: '雨が少ないが、短く短い草がはえる程度の降水量（乾燥限界の半分以上）がある。',
+                points: '年間降水量は約280mm。夏にやや雨が集中するが草本植物の生育に留まる。',
+                vegetation: 'ステップ（短草草原）。遊牧・羊や馬の放牧が盛ん。チェルノーゼム（黒土）が見られる地域も。'
+            },
+            {
+                id: 'rome',
+                city: 'ローマ',
+                country: 'イタリア',
+                koppen: 'Cs',
+                koppenName: '地中海性気候',
+                group: 'C',
+                lat: 41.9,
+                lon: 12.5,
+                temps: [7.5, 8.2, 10.7, 13.5, 17.6, 21.8, 24.6, 24.5, 20.8, 16.5, 11.9, 8.5],
+                precip: [70, 65, 60, 65, 50, 30, 15, 25, 70, 100, 110, 90],
+                hint: '最寒月平均気温が-3℃〜18℃。夏（7〜8月）に乾燥・高温で、冬に雨が多くなる。',
+                points: '夏の最乾燥月降水量が冬の最多雨月の1/3未満。夏季は亜熱帯高圧帯の下で乾燥。',
+                vegetation: '硬葉樹林（オリーブ、コルクガシ、月桂樹）。地中海式農業（果樹＋冬小麦）。'
+            },
+            {
+                id: 'tokyo',
+                city: '東京',
+                country: '日本',
+                koppen: 'Cfa',
+                koppenName: '温暖湿潤気候',
+                group: 'C',
+                lat: 35.7,
+                lon: 139.7,
+                temps: [5.4, 6.1, 9.4, 14.3, 18.8, 22.1, 25.8, 27.1, 23.6, 18.1, 12.7, 7.7],
+                precip: [50, 55, 115, 130, 140, 170, 155, 170, 210, 200, 95, 50],
+                hint: '四季が明確で最暖月が22℃以上、最寒月が-3℃以上18℃未満。年中降水があり夏に多雨。',
+                points: '最暖月平均気温27.1℃ (≥22℃) で "a"（高温）。明確な乾季がなく年中湿潤。',
+                vegetation: '照葉樹林（シイ、カシ）から落葉広葉樹林の移行帯。集約的稲作農業。'
+            },
+            {
+                id: 'london',
+                city: 'ロンドン',
+                country: 'イギリス',
+                koppen: 'Cfb',
+                koppenName: '西岸海洋性気候',
+                group: 'C',
+                lat: 51.5,
+                lon: -0.1,
+                temps: [4.3, 4.5, 6.9, 9.3, 12.8, 15.7, 18.1, 17.8, 15.0, 11.4, 7.4, 4.7],
+                precip: [55, 40, 42, 45, 50, 48, 46, 54, 50, 65, 60, 55],
+                hint: '高緯度の割に暖流（北大西洋海流）と偏西風で温暖。最暖月が22℃未満で冷涼な夏。',
+                points: '最暖月18.1℃ (<22℃)、最寒月4.3℃ (>-3℃)。年間を通じて降水量が平均的。',
+                vegetation: '落葉広葉樹林（ブナ、ナラ）。混合農業や酪農が発達。'
+            },
+            {
+                id: 'hongkong',
+                city: '香港',
+                country: '中国',
+                koppen: 'Cw',
+                koppenName: '温暖夏雨気候 (温暖湿潤)',
+                group: 'C',
+                lat: 22.3,
+                lon: 114.2,
+                temps: [16.3, 16.8, 19.1, 22.6, 26.3, 28.3, 28.8, 28.6, 27.7, 25.2, 21.8, 17.9],
+                precip: [25, 38, 75, 153, 290, 460, 380, 450, 320, 120, 39, 27],
+                hint: '最寒月18℃未満の温帯。夏は季節風で激しい多雨、冬は顕著に少雨乾燥する。',
+                points: '夏（6-8月）の降水量が冬（12-2月）の10倍以上。',
+                vegetation: '照葉樹林。二期作稲作や茶の栽培。'
+            },
+            {
+                id: 'moscow',
+                city: 'モスクワ',
+                country: 'ロシア',
+                koppen: 'Df',
+                koppenName: '亜寒帯湿潤気候',
+                group: 'D',
+                lat: 55.8,
+                lon: 37.6,
+                temps: [-6.5, -6.7, -1.0, 6.7, 13.8, 17.5, 19.8, 17.7, 11.8, 5.4, -0.8, -4.9],
+                precip: [52, 41, 35, 37, 51, 80, 85, 82, 68, 71, 54, 52],
+                hint: '最寒月平均気温が-3℃未満、最暖月が10℃以上。一年を通じて積雪・降水がある。',
+                points: '最寒月-6.7℃ (< -3℃)。乾季がなく、冬は一面の雪で覆われる。',
+                vegetation: 'タイガ（針葉樹林：モミ、トウヒ）。ポドゾル土壌。'
+            },
+            {
+                id: 'irkutsk',
+                city: 'イルクーツク',
+                country: 'ロシア',
+                koppen: 'Dw',
+                koppenName: '亜寒帯冬季少雨気候',
+                group: 'D',
+                lat: 52.3,
+                lon: 104.3,
+                temps: [-17.8, -15.0, -5.6, 3.8, 11.1, 16.7, 19.2, 16.4, 9.4, 1.8, -8.3, -15.7],
+                precip: [13, 8, 12, 18, 33, 72, 120, 85, 45, 21, 20, 16],
+                hint: '冬はユーラシア大陸高気圧の影響で酷寒かつ非常に乾燥し、夏に雨が集中する。',
+                points: '夏の最多雨月（7月: 120mm）が冬の最少雨月（2月: 8mm）の10倍以上の降水量。',
+                vegetation: 'タイガ（カラマツなどの落葉針葉樹が多い）。永久凍土が分布。'
+            },
+            {
+                id: 'barrow',
+                city: 'ウトキアグヴィク (バロー)',
+                country: 'アメリカ (アラスカ)',
+                koppen: 'ET',
+                koppenName: 'ツンドラ気候',
+                group: 'E',
+                hemisphere: 'N',
+                lat: 71.3,
+                lon: -156.8,
+                temps: [-25.2, -25.7, -23.8, -14.8, -3.9, 2.1, 4.7, 3.8, -0.8, -8.9, -17.6, -22.3],
+                precip: [4, 4, 4, 5, 7, 11, 25, 30, 20, 12, 8, 5],
+                hint: '樹木が生育できない。最暖月平均気温が0℃以上10℃未満の短い夏が存在する。',
+                points: '最暖月7月でも平均4.7℃ (< 10℃)。夏のみ地表の氷雪が解けて地衣類が生育。',
+                vegetation: 'ツンドラ（コケ類、地衣類）。トナカイの遊牧、イヌイットの伝統生活。'
+            },
+            {
+                id: 'sydney',
+                city: 'シドニー',
+                country: 'オーストラリア',
+                koppen: 'Cfa',
+                koppenName: '温暖湿潤気候',
+                group: 'C',
+                hemisphere: 'S',
+                lat: -33.9,
+                lon: 151.2,
+                temps: [22.5, 22.4, 21.1, 18.4, 15.3, 12.9, 12.1, 13.3, 15.6, 17.9, 19.7, 21.6],
+                precip: [102, 118, 130, 127, 120, 132, 97, 81, 69, 77, 84, 78],
+                hint: '南半球のため7月が最も寒い冬、1月が夏になる。年中適度な降水量がある温帯。',
+                points: '南半球（7月最寒月 12.1℃、1月最暖月 22.5℃ ≥22℃）。明確な乾季がなく年中湿潤でCfa。',
+                vegetation: 'ユーカリなどの常緑広葉樹林。郊外では酪農や果樹栽培。'
+            },
+            {
+                id: 'santiago',
+                city: 'サンティアゴ',
+                country: 'チリ',
+                koppen: 'Cs',
+                koppenName: '地中海性気候',
+                group: 'C',
+                hemisphere: 'S',
+                lat: -33.4,
+                lon: -70.6,
+                temps: [20.9, 20.0, 17.7, 14.3, 11.1, 8.6, 8.2, 9.5, 11.6, 14.4, 17.2, 19.7],
+                precip: [1, 1, 5, 15, 58, 82, 76, 52, 24, 13, 7, 2],
+                hint: '南半球の地中海性気候。気温が高い夏（12〜2月）に極端に乾燥し、気温が下がる冬（6〜8月）に雨が降る。',
+                points: '南半球のため6〜8月が冬（最多雨季）、12〜2月が夏（乾季）という逆U字型の降水量グラフが特徴。',
+                vegetation: '硬葉樹林。ブドウ栽培やワイン生産、果樹栽培が盛ん。'
+            },
+            {
+                id: 'capetown',
+                city: 'ケープタウン',
+                country: '南アフリカ共和国',
+                koppen: 'Cs',
+                koppenName: '地中海性気候',
+                group: 'C',
+                hemisphere: 'S',
+                lat: -33.9,
+                lon: 18.4,
+                temps: [20.4, 20.4, 19.2, 16.9, 14.4, 12.5, 11.9, 12.4, 13.7, 15.6, 17.9, 19.5],
+                precip: [15, 17, 20, 41, 69, 93, 82, 77, 40, 30, 14, 17],
+                hint: 'アフリカ大陸南端に位置する南半球の地中海性気候。冬（6〜8月）に偏西風の影響で雨が多く、夏（12〜2月）に乾燥する。',
+                points: '南半球のCs気候。7月が最寒月(11.9℃)で降水量が多く、1〜2月の夏季は亜熱帯高圧帯に覆われ少雨。',
+                vegetation: 'フィンボスと呼ばれる特有の硬葉低木林。ブドウや柑橘類の栽培。'
+            }
+        ];
+
+        const KOPPEN_CANDIDATES = [
+            { code: 'Af', name: '熱帯雨林気候' },
+            { code: 'Aw', name: 'サバナ気候' },
+            { code: 'BW', name: '砂漠気候' },
+            { code: 'BS', name: 'ステップ気候' },
+            { code: 'Cs', name: '地中海性気候' },
+            { code: 'Cfa', name: '温暖湿潤気候' },
+            { code: 'Cfb', name: '西岸海洋性気候' },
+            { code: 'Cw', name: '温暖夏雨気候' },
+            { code: 'Df', name: '亜寒帯湿潤気候' },
+            { code: 'Dw', name: '亜寒帯冬季少雨気候' },
+            { code: 'ET', name: 'ツンドラ気候' }
+        ];
+
+        /* ==================== KÖPPEN DECISION TREE DATA ==================== */
+        const DECISION_TREE = {
+            start: {
+                id: 'start',
+                title: 'ステップ1: 樹木の生育判定 (樹木気候 vs 無樹木気候)',
+                desc: '最暖月平均気温は 10℃ 以上ありますか？（かつ乾燥限界以上の降水量があるか）',
+                options: [
+                    { label: 'はい（最暖月 10℃以上＆十分な雨）', next: 'check_tropical' },
+                    { label: 'いいえ（極端に寒い、または極度に乾燥）', next: 'check_dry_polar' }
+                ]
+            },
+            check_dry_polar: {
+                id: 'check_dry_polar',
+                title: 'ステップ2: 乾燥帯(B)か寒帯(E)の判定',
+                desc: '年間降水量は「乾燥限界値」未満の砂漠・ステップ状態ですか？それとも寒さで樹木が生えない寒帯ですか？',
+                options: [
+                    { label: '降水量が極端に少ない (乾燥帯 B)', next: 'check_B_type' },
+                    { label: '最暖月気温が 10℃未満 (寒帯 E)', next: 'check_E_type' }
+                ]
+            },
+            check_B_type: {
+                id: 'check_B_type',
+                title: 'ステップ3: 乾燥帯(B)の分類',
+                desc: '年降水量は乾燥限界(r)の半分以下（砂漠）ですか？それとも半分以上（ステップ）ですか？',
+                options: [
+                    { label: '年降水量 < r/2 (砂漠気候 BW)', result: 'BW' },
+                    { label: 'r/2 ≤ 年降水量 < r (ステップ気候 BS)', result: 'BS' }
+                ]
+            },
+            check_E_type: {
+                id: 'check_E_type',
+                title: 'ステップ3: 寒帯(E)の分類',
+                desc: '最暖月平均気温は 0℃ 以上ありますか？（夏に苔が生えるか）',
+                options: [
+                    { label: '0℃ ≤ 最暖月 < 10℃ (ツンドラ気候 ET)', result: 'ET' },
+                    { label: '最暖月 < 0℃ (氷雪気候 EF)', result: 'EF' }
+                ]
+            },
+            check_tropical: {
+                id: 'check_tropical',
+                title: 'ステップ2: 最寒月気温による帯の判定',
+                desc: '最寒月平均気温は何度ですか？',
+                options: [
+                    { label: '18℃ 以上 (熱帯 A)', next: 'check_A_type' },
+                    { label: '-3℃ 以上 18℃ 未満 (温帯 C)', next: 'check_C_type' },
+                    { label: '-3℃ 未満 (亜寒帯/冷帯 D)', next: 'check_D_type' }
+                ]
+            },
+            check_A_type: {
+                id: 'check_A_type',
+                title: 'ステップ3: 熱帯(A)の降水パターン判定',
+                desc: '乾季の最小月降水量はどうですか？',
+                options: [
+                    { label: '最小月降水量 60mm 以上 (年中多雨 Af)', result: 'Af' },
+                    { label: '明確な乾季あり 60mm 未満 (サバナ気候 Aw)', result: 'Aw' }
+                ]
+            },
+            check_C_type: {
+                id: 'check_C_type',
+                title: 'ステップ3: 温帯(C)の乾燥季判定',
+                desc: '乾燥する季節はいつですか？',
+                options: [
+                    { label: '夏に乾燥 (夏雨量の3倍以上が冬に降る) (Cs)', result: 'Cs' },
+                    { label: '冬に乾燥 (冬雨量の10倍以上が夏に降る) (Cw)', result: 'Cw' },
+                    { label: '年間を通して平均的に雨が降る (湿潤 f)', next: 'check_C_summer' }
+                ]
+            },
+            check_C_summer: {
+                id: 'check_C_summer',
+                title: 'ステップ4: 温帯湿潤(Cf)の夏の気温判定',
+                desc: '最暖月の平均気温は 22℃ 以上ありますか？',
+                options: [
+                    { label: '22℃ 以上 (温暖湿潤気候 Cfa)', result: 'Cfa' },
+                    { label: '22℃ 未満 (西岸海洋性気候 Cfb)', result: 'Cfb' }
+                ]
+            },
+            check_D_type: {
+                id: 'check_D_type',
+                title: 'ステップ3: 亜寒帯(D)の降水パターン',
+                desc: '冬に極端な少雨・乾燥がありますか？',
+                options: [
+                    { label: '年間を通じて降水あり (亜寒帯湿潤 Df)', result: 'Df' },
+                    { label: '冬に顕著な少雨 (亜寒帯冬季少雨 Dw)', result: 'Dw' }
+                ]
+            }
+        };
+
+        /* ==================== APP STATE ==================== */
+        let state = {
+            score: 0,
+            streak: 0,
+            difficulty: 'beginner', // 'beginner' (初級) | 'intermediate' (中級) | 'advanced' (上級)
+            hintEnabled: true,
+            unlockedCities: new Set(),
+            treeCurrentCity: null,
+            treeCurrentNodeKey: 'start',
+            treeHistory: [],
+            advCurrentCity: null,
+            advStep1Options: [],
+            advStep1Correct: false,
+            advStep2Options: [],
+            advStep2Locked: false,
+            chartInstances: {},
+            currentAtlasFilter: 'ALL'
+        };
+        /* ==================== ADVANCED 2-STAGE QUIZ LOGIC (上級モード) ==================== */
+        const CIRCLED_NUMS = ['①', '②', '③', '④'];
+
+        function loadAdvancedQuestion(targetId = null) {
+            if (targetId) {
+                state.advCurrentCity = CLIMATE_DATA.find(c => c.id === targetId) || CLIMATE_DATA[0];
+            } else {
+                const candidates = CLIMATE_DATA.filter(d => !state.advCurrentCity || d.id !== state.advCurrentCity.id);
+                const lockedList = candidates.filter(d => !state.unlockedCities.has(d.id));
+                if (lockedList.length > 0 && Math.random() < 0.75) {
+                    state.advCurrentCity = lockedList[Math.floor(Math.random() * lockedList.length)];
+                } else {
+                    state.advCurrentCity = candidates[Math.floor(Math.random() * candidates.length)];
+                }
+            }
+
+            state.advStep1Correct = false;
+            state.advStep2Locked = false;
+
+            // 問題1用：ケッペンの気候区分4択（正解1つ + ダミー3つ）
+            const correctKoppen = { code: state.advCurrentCity.koppen, name: state.advCurrentCity.koppenName };
+            const otherKoppens = KOPPEN_CANDIDATES.filter(k => k.code !== correctKoppen.code)
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 3);
+            state.advStep1Options = [correctKoppen, ...otherKoppens].sort(() => Math.random() - 0.5);
+
+            // 問題2用：世界地図上の都市4択（正解1つ + 位置が重なりにくいダミー3つ）
+            const otherCities = CLIMATE_DATA.filter(c => c.id !== state.advCurrentCity.id)
+                .sort(() => Math.random() - 0.5);
+            const selectedMapCities = [state.advCurrentCity];
+            for (const cand of otherCities) {
+                if (selectedMapCities.length >= 4) break;
+                // 地図上でピンが重なりすぎないよう距離チェック
+                const tooClose = selectedMapCities.some(
+                    existing => Math.hypot(existing.lon - cand.lon, existing.lat - cand.lat) < 22
+                );
+                if (!tooClose) selectedMapCities.push(cand);
+            }
+            while (selectedMapCities.length < 4 && otherCities.length > 0) {
+                const fallback = otherCities.find(c => !selectedMapCities.some(s => s.id === c.id));
+                if (fallback) selectedMapCities.push(fallback);
+                else break;
+            }
+            state.advStep2Options = selectedMapCities.sort(() => Math.random() - 0.5);
+
+            // UIリセット
+            document.getElementById('adv-city-title').innerText = '対象都市: ？？？（シークレット）';
+            document.getElementById('adv-stage-tag').innerText = '問題 1 / 2';
+            document.getElementById('adv-step-badge').innerText = '問題1：ケッペン気候区分';
+            document.getElementById('adv-step1-container').classList.remove('hidden');
+            document.getElementById('adv-step2-container').classList.add('hidden');
+            document.getElementById('adv-result-container').classList.add('hidden');
+
+            const minTemp = Math.min(...state.advCurrentCity.temps);
+            const maxTemp = Math.max(...state.advCurrentCity.temps);
+            const annualRain = state.advCurrentCity.precip.reduce((a, b) => a + b, 0);
+
+            document.getElementById('adv-metric-min-temp').innerText = `${minTemp} ℃`;
+            document.getElementById('adv-metric-max-temp').innerText = `${maxTemp} ℃`;
+            document.getElementById('adv-metric-annual-rain').innerText = `${annualRain} mm`;
+
+            createClimateChart('advChart', state.advCurrentCity.temps, state.advCurrentCity.precip);
+
+            // 問題1ボタン生成（①〜④）
+            const step1Box = document.getElementById('adv-step1-choices');
+            step1Box.innerHTML = state.advStep1Options.map((opt, idx) => `
+                <button onclick="handleAdvancedStep1('${opt.code}')" 
+                    class="text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-purple-500 hover:bg-purple-50/60 transition group flex items-center space-x-3 shadow-sm">
+                    <span class="w-8 h-8 rounded-xl bg-slate-100 group-hover:bg-purple-600 group-hover:text-white text-slate-800 font-black text-base flex items-center justify-center shrink-0 transition">
+                        ${CIRCLED_NUMS[idx]}
+                    </span>
+                    <div class="min-w-0">
+                        <div class="font-black text-base text-slate-800 group-hover:text-purple-800">${opt.code}</div>
+                        <div class="text-xs text-slate-500 truncate">${opt.name}</div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function handleAdvancedStep1(selectedCode) {
+            const target = state.advCurrentCity;
+            state.advStep1Correct = (selectedCode === target.koppen);
+
+            // 問題2（地図選択）へ移行
+            document.getElementById('adv-step1-container').classList.add('hidden');
+            document.getElementById('adv-step2-container').classList.remove('hidden');
+            document.getElementById('adv-stage-tag').innerText = '問題 2 / 2';
+            document.getElementById('adv-step-badge').innerText = '問題2：世界地図から都市を選択';
+
+            const feedbackEl = document.getElementById('adv-step1-feedback');
+            if (state.advStep1Correct) {
+                feedbackEl.className = 'text-xs px-3 py-2 rounded-xl font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                feedbackEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>問題1 正解！気候区分は <strong>${target.koppen}（${target.koppenName}）</strong> です。続けて場所を地図から選ぼう！`;
+            } else {
+                feedbackEl.className = 'text-xs px-3 py-2 rounded-xl font-bold bg-amber-50 text-amber-800 border border-amber-200';
+                feedbackEl.innerHTML = `<i class="fa-solid fa-circle-info text-amber-600 mr-1.5"></i>問題1 不正解（正解は <strong>${target.koppen}：${target.koppenName}</strong>）。続いて問題2で場所を当てよう！`;
+            }
+
+            renderAdvancedMapPins();
+        }
+
+        function renderAdvancedMapPins() {
+            const pinsContainer = document.getElementById('adv-map-pins');
+            const choicesBox = document.getElementById('adv-step2-choices');
+
+            // 地図上に ①〜④ のピンを配置（正距円筒図法: x = (lon + 180)/360 * 100%, y = (90 - lat)/180 * 100%）
+            pinsContainer.innerHTML = state.advStep2Options.map((cityObj, idx) => {
+                const leftPct = ((cityObj.lon + 180) / 360) * 100;
+                const topPct = ((90 - cityObj.lat) / 180) * 100;
+                return `
+                    <button onclick="handleAdvancedStep2('${cityObj.id}')"
+                        style="left: ${leftPct}%; top: ${topPct}%;"
+                        class="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-rose-600 hover:bg-purple-700 text-white font-black text-sm shadow-lg border-2 border-white flex items-center justify-center hover:scale-125 transition z-10 cursor-pointer"
+                        title="地図上の ${CIRCLED_NUMS[idx]} を選択">
+                        ${CIRCLED_NUMS[idx]}
+                    </button>
+                `;
+            }).join('');
+
+            // 地図下の ①〜④ 選択ボタン（都市名は伏せてピン番号で選べるようにする）
+            choicesBox.innerHTML = state.advStep2Options.map((cityObj, idx) => `
+                <button onclick="handleAdvancedStep2('${cityObj.id}')"
+                    class="py-2.5 px-3 rounded-xl border-2 border-slate-200 hover:border-purple-500 hover:bg-purple-50 font-black text-sm text-slate-800 hover:text-purple-800 transition flex items-center justify-center gap-1.5 shadow-sm">
+                    <span class="text-rose-600 text-base">${CIRCLED_NUMS[idx]}</span>
+                    <span class="text-xs font-bold">の地点</span>
+                </button>
+            `).join('');
+        }
+
+        function handleAdvancedStep2(selectedCityId) {
+            if (state.advStep2Locked) return;
+            state.advStep2Locked = true;
+
+            const target = state.advCurrentCity;
+            const chosenIdx = state.advStep2Options.findIndex(c => c.id === selectedCityId);
+            const targetIdx = state.advStep2Options.findIndex(c => c.id === target.id);
+            const chosenCity = state.advStep2Options[chosenIdx];
+            const isStep2Correct = (selectedCityId === target.id);
+
+            document.getElementById('adv-city-title').innerText = `正解都市: ${target.city} (${target.country}) [${target.koppen}]`;
+            document.getElementById('adv-stage-tag').innerText = '結果発表';
+            document.getElementById('adv-step-badge').innerText = '上級チャレンジ結果';
+
+            document.getElementById('adv-step2-container').classList.add('hidden');
+            const resultContainer = document.getElementById('adv-result-container');
+            resultContainer.classList.remove('hidden');
+
+            const bothCorrect = state.advStep1Correct && isStep2Correct;
+            const gainedPoints = (state.advStep1Correct ? 100 : 0) + (isStep2Correct ? 150 : 0);
+
+            if (isStep2Correct) {
+                state.score += gainedPoints;
+                state.streak += 1;
+                const isNewUnlock = !state.unlockedCities.has(target.id);
+                state.unlockedCities.add(target.id);
+                confetti({ particleCount: bothCorrect ? 90 : 50, spread: 70 });
+
+                resultContainer.innerHTML = `
+                    <div class="bg-emerald-50 border border-emerald-300 p-5 rounded-2xl text-center space-y-3">
+                        <div class="w-12 h-12 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+                            <i class="fa-solid fa-crown"></i>
+                        </div>
+                        <h4 class="text-lg font-extrabold text-emerald-900">
+                            ${bothCorrect ? '完全制覇！全問正解' : '都市特定に成功！'} ＋${gainedPoints}pt
+                        </h4>
+                        <div class="flex justify-center gap-2 text-xs font-bold">
+                            <span class="px-2.5 py-1 rounded-lg ${state.advStep1Correct ? 'bg-emerald-200/70 text-emerald-900' : 'bg-amber-100 text-amber-800'}">
+                                問題1（気候区分）: ${state.advStep1Correct ? '○ 正解' : '× 不正解'}
+                            </span>
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-200/70 text-emerald-900">
+                                問題2（地図場所）: ○ 正解（${CIRCLED_NUMS[targetIdx]}）
+                            </span>
+                        </div>
+                        ${isNewUnlock ? `<div class="bg-amber-100 text-amber-900 border border-amber-300 rounded-lg py-1.5 px-3 text-xs font-bold inline-block shadow-sm animate-bounce"><i class="fa-solid fa-unlock mr-1 text-amber-600"></i>🎉 『${target.city}』を図鑑に解放しました！</div>` : ''}
+                        <p class="text-xs text-emerald-800">
+                            地図上の <strong>${CIRCLED_NUMS[targetIdx]}</strong> は <strong>${target.city}（${target.country} / ${target.koppenName} ${target.koppen}）</strong> です！
+                        </p>
+                        <div class="bg-white p-3.5 rounded-xl border border-emerald-200 text-left space-y-1.5 text-xs text-slate-600">
+                            <p><strong class="text-slate-800">【気候と立地のポイント】</strong><br>${target.points}</p>
+                            <p><strong class="text-slate-800">【植生・農業】</strong><br>${target.vegetation}</p>
+                        </div>
+                        <div class="flex flex-wrap justify-center gap-2 pt-1">
+                            <button onclick="loadAdvancedQuestion()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold py-2.5 px-5 rounded-xl shadow text-xs transition">
+                                次の問題へ <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                            <button onclick="switchMode('atlas')" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">
+                                <i class="fa-solid fa-book-atlas mr-1"></i>図鑑を見る
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                state.streak = 0;
+                if (gainedPoints > 0) state.score += gainedPoints;
+
+                resultContainer.innerHTML = `
+                    <div class="bg-rose-50 border border-rose-300 p-5 rounded-2xl text-center space-y-3">
+                        <div class="w-12 h-12 bg-rose-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+                        <h4 class="text-lg font-extrabold text-rose-900">場所の特定ならず... ${gainedPoints > 0 ? `(問題1正解 ＋${gainedPoints}pt)` : ''}</h4>
+                        <div class="flex justify-center gap-2 text-xs font-bold">
+                            <span class="px-2.5 py-1 rounded-lg ${state.advStep1Correct ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-200/70 text-rose-900'}">
+                                問題1（気候区分）: ${state.advStep1Correct ? '○ 正解' : '× 不正解'}
+                            </span>
+                            <span class="px-2.5 py-1 rounded-lg bg-rose-200/70 text-rose-900">
+                                問題2（地図場所）: × 不正解
+                            </span>
+                        </div>
+                        <p class="text-xs text-rose-800">
+                            あなたの選択：<strong>${CIRCLED_NUMS[chosenIdx]} ${chosenCity.city}（${chosenCity.country} / ${chosenCity.koppen}）</strong><br>
+                            正解の場所：<strong>${CIRCLED_NUMS[targetIdx]} ${target.city}（${target.country} / ${target.koppenName} ${target.koppen}）</strong>
+                        </p>
+                        <div class="bg-white p-3.5 rounded-xl border border-rose-200 text-left space-y-1.5 text-xs text-slate-600">
+                            <p><strong class="text-slate-800">【正解の雨温図の特徴】</strong><br>${target.points}</p>
+                        </div>
+                        <div class="flex flex-wrap justify-center gap-2 pt-1">
+                            <button onclick="loadAdvancedQuestion()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 px-5 rounded-xl shadow text-xs transition">
+                                次の問題に挑戦 <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            saveProgress();
+            updateHeaderStats();
+        }
+
+        /* ==================== CHART VISUAL HINT PLUGIN ==================== */
+        const climateHintPlugin = {
+            id: 'climateHintPlugin',
+            beforeDatasetsDraw(chart) {
+                if (chart.canvas.id !== 'treeChart' || !state.hintEnabled || !state.treeCurrentCity) return;
+                const isFinished = !document.getElementById('tree-result-container').classList.contains('hidden');
+                if (isFinished) return;
+
+                const stepNum = state.treeHistory.length + 1;
+                // STEP 3: 冬季（北半球なら1・2・11・12月、南半球なら7〜9月）に半透明化した緑の背景を縦につける
+                if (stepNum === 3) {
+                    const { ctx, chartArea, scales: { x } } = chart;
+                    if (!x || !chartArea) return;
+
+                    const temps = state.treeCurrentCity.temps;
+                    const isNorthern = state.treeCurrentCity.hemisphere
+                        ? state.treeCurrentCity.hemisphere === 'N'
+                        : temps[6] >= temps[0];
+                    // 北半球: 1月(0), 2月(1), 11月(10), 12月(11) / 南半球: 7月(6), 8月(7), 9月(8)
+                    const winterIndices = isNorthern ? [0, 1, 10, 11] : [6, 7, 8];
+
+                    const colWidth = x.width / 12;
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+                    winterIndices.forEach(idx => {
+                        const centerX = x.getPixelForValue(idx);
+                        ctx.fillRect(centerX - colWidth / 2, chartArea.top, colWidth, chartArea.bottom - chartArea.top);
+                    });
+
+                    // ラベル表示
+                    ctx.fillStyle = '#047857';
+                    ctx.font = 'bold 10px "Zen Maru Gothic", sans-serif';
+                    ctx.textAlign = 'center';
+                    if (isNorthern) {
+                        ctx.fillText('冬季(1・2月)', x.getPixelForValue(0.5), chartArea.top + 14);
+                        ctx.fillText('冬季(11・12月)', x.getPixelForValue(10.5), chartArea.top + 14);
+                    } else {
+                        ctx.fillText('冬季(7〜9月)', x.getPixelForValue(7), chartArea.top + 14);
+                    }
+                    ctx.restore();
+                }
+            },
+            afterDatasetsDraw(chart) {
+                if (chart.canvas.id !== 'treeChart' || !state.hintEnabled || !state.treeCurrentCity) return;
+                const isFinished = !document.getElementById('tree-result-container').classList.contains('hidden');
+                if (isFinished) return;
+
+                const stepNum = state.treeHistory.length + 1;
+                const { ctx, chartArea, scales: { yTemp } } = chart;
+                if (!yTemp || !chartArea) return;
+
+                // STEP 1: 10度に緑線で横ラインを引く
+                if (stepNum === 1) {
+                    const yPos = yTemp.getPixelForValue(10);
+                    if (yPos >= chartArea.top && yPos <= chartArea.bottom) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 2.5;
+                        ctx.setLineDash([6, 4]);
+                        ctx.moveTo(chartArea.left, yPos);
+                        ctx.lineTo(chartArea.right, yPos);
+                        ctx.stroke();
+
+                        // 10℃ラベルバッジ
+                        ctx.setLineDash([]);
+                        ctx.fillStyle = '#10b981';
+                        ctx.fillRect(chartArea.right - 64, yPos - 18, 60, 16);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 10px "Zen Maru Gothic", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('10℃ライン', chartArea.right - 34, yPos - 6);
+                        ctx.restore();
+                    }
+                }
+
+                // STEP 2: 最寒月の月に緑丸をつけて強調する
+                if (stepNum === 2) {
+                    const temps = state.treeCurrentCity.temps;
+                    const minTemp = Math.min(...temps);
+                    const minIdx = temps.indexOf(minTemp);
+                    const meta = chart.getDatasetMeta(0);
+                    const point = meta.data[minIdx];
+
+                    if (point) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(point.x, point.y, 14, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+
+                        const labelY = point.y - 18 < chartArea.top + 12 ? point.y + 24 : point.y - 16;
+                        ctx.fillStyle = '#059669';
+                        ctx.font = 'bold 11px "Zen Maru Gothic", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(`最寒月 (${minTemp}℃)`, point.x, labelY);
+                        ctx.restore();
+                    }
+                }
+
+                // STEP 4: 最暖月の月に緑丸をつけて強調する
+                if (stepNum === 4) {
+                    const temps = state.treeCurrentCity.temps;
+                    const maxTemp = Math.max(...temps);
+                    const maxIdx = temps.indexOf(maxTemp);
+                    const meta = chart.getDatasetMeta(0);
+                    const point = meta.data[maxIdx];
+
+                    if (point) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(point.x, point.y, 14, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+
+                        const labelY = point.y - 18 < chartArea.top + 12 ? point.y + 24 : point.y - 16;
+                        ctx.fillStyle = '#059669';
+                        ctx.font = 'bold 11px "Zen Maru Gothic", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(`最暖月 (${maxTemp}℃)`, point.x, labelY);
+                        ctx.restore();
+                    }
+                }
+            }
+        };
+
+        /* ==================== DIFFICULTY & HINT MODE SELECTION ==================== */
+        function openStartModeModal() {
+            document.getElementById('start-mode-modal').classList.remove('hidden');
+        }
+
+        function selectDifficulty(level) {
+            state.difficulty = level; // 'beginner' | 'intermediate' | 'advanced'
+            state.hintEnabled = (level === 'beginner');
+            updateDifficultyUI();
+            document.getElementById('start-mode-modal').classList.add('hidden');
+
+            if (level === 'advanced') {
+                switchMode('advanced');
+                if (!state.advCurrentCity) {
+                    loadAdvancedQuestion();
+                }
+            } else {
+                switchMode('tree');
+                if (!state.treeCurrentCity) {
+                    loadTreeQuestion();
+                } else {
+                    refreshTreeChartHint();
+                }
+            }
+        }
+
+        function updateDifficultyUI() {
+            const badge = document.getElementById('difficulty-badge');
+            const icon = document.getElementById('difficulty-icon');
+            const text = document.getElementById('difficulty-text');
+            const tabTreeSpan = document.querySelector('#tab-tree span');
+
+            if (state.difficulty === 'beginner') {
+                badge.className = 'bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-emerald-500/50 flex items-center space-x-1.5 text-xs sm:text-sm transition';
+                icon.className = 'fa-solid fa-seedling text-emerald-400';
+                text.className = 'font-bold text-emerald-400';
+                text.innerText = '初級（ヒントあり）';
+                if (tabTreeSpan) tabTreeSpan.innerText = '1. ケッペン判定シミュレーター';
+            } else if (state.difficulty === 'intermediate') {
+                badge.className = 'bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-brand-500/50 flex items-center space-x-1.5 text-xs sm:text-sm transition';
+                icon.className = 'fa-solid fa-graduation-cap text-indigo-300';
+                text.className = 'font-bold text-indigo-300';
+                text.innerText = '中級（ヒントなし）';
+                if (tabTreeSpan) tabTreeSpan.innerText = '1. ケッペン判定シミュレーター';
+            } else {
+                badge.className = 'bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-purple-500/50 flex items-center space-x-1.5 text-xs sm:text-sm transition';
+                icon.className = 'fa-solid fa-earth-americas text-purple-300';
+                text.className = 'font-bold text-purple-300';
+                text.innerText = '上級（気候区分＆地図）';
+                if (tabTreeSpan) tabTreeSpan.innerText = '1. 上級：気候区分＆地図当て';
+            }
+        }
+
+        function refreshTreeChartHint() {
+            const banner = document.getElementById('tree-visual-hint-banner');
+            const bannerText = document.getElementById('tree-visual-hint-text');
+            const isFinished = !document.getElementById('tree-result-container').classList.contains('hidden');
+
+            if (state.hintEnabled && !isFinished && state.treeCurrentCity) {
+                const stepNum = state.treeHistory.length + 1;
+                banner.classList.remove('hidden');
+                if (stepNum === 1) {
+                    bannerText.innerText = 'ヒント(Step 1)：緑の破線（10℃ライン）より上に気温のピークがあるか見てみよう！';
+                } else if (stepNum === 2) {
+                    bannerText.innerText = 'ヒント(Step 2)：緑丸で囲まれた「最寒月」の気温が 18℃以上 / -3℃〜18℃ / -3℃未満 のどれか確認しよう！';
+                } else if (stepNum === 3) {
+                    const isNorthern = state.treeCurrentCity.hemisphere
+                        ? state.treeCurrentCity.hemisphere === 'N'
+                        : state.treeCurrentCity.temps[6] >= state.treeCurrentCity.temps[0];
+                    bannerText.innerText = isNorthern
+                        ? 'ヒント(Step 3)：緑の縦帯（北半球の冬：1・2・11・12月）と夏の降水量を比べてみよう！'
+                        : 'ヒント(Step 3)：緑の縦帯（南半球の冬：7〜9月）と夏の降水量を比べてみよう！';
+                } else if (stepNum === 4) {
+                    bannerText.innerText = 'ヒント(Step 4)：緑丸で囲まれた「最暖月」の気温が 22℃以上 あるか確認しよう！';
+                } else {
+                    bannerText.innerText = 'ヒント表示中：グラフの数値を確認して選択しよう！';
+                }
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            if (state.chartInstances['treeChart']) {
+                state.chartInstances['treeChart'].update();
+            }
+        }
+
+        /* ==================== SAVE & LOAD (localStorage) ==================== */
+        function saveProgress() {
+            try {
+                const payload = {
+                    score: state.score,
+                    streak: state.streak,
+                    unlockedCities: Array.from(state.unlockedCities)
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('進行データの保存に失敗しました:', e);
+            }
+        }
+
+        function loadProgress() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    state.score = typeof data.score === 'number' ? data.score : 0;
+                    state.streak = typeof data.streak === 'number' ? data.streak : 0;
+                    if (Array.isArray(data.unlockedCities)) {
+                        const validIds = new Set(CLIMATE_DATA.map(c => c.id));
+                        state.unlockedCities = new Set(data.unlockedCities.filter(id => validIds.has(id)));
+                    }
+                }
+            } catch (e) {
+                console.warn('進行データの読み込みに失敗しました:', e);
+            }
+        }
+
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function confirmResetProgress() {
+            state.score = 0;
+            state.streak = 0;
+            state.unlockedCities.clear();
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {
+                console.warn(e);
+            }
+            updateHeaderStats();
+            renderAtlas(state.currentAtlasFilter);
+            closeResetModal();
+        }
+
+        /* ==================== CHART HELPER FUNCTION ==================== */
+        function createClimateChart(canvasId, temps, precip, label = '雨温図') {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+
+            if (state.chartInstances[canvasId]) {
+                state.chartInstances[canvasId].destroy();
+            }
+
+            const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+            state.chartInstances[canvasId] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            label: '気温 (℃)',
+                            data: temps,
+                            type: 'line',
+                            borderColor: '#e11d48',
+                            backgroundColor: '#e11d48',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            yAxisID: 'yTemp',
+                            order: 1
+                        },
+                        {
+                            label: '降水量 (mm)',
+                            data: precip,
+                            backgroundColor: 'rgba(59, 130, 246, 0.65)',
+                            borderColor: '#2563eb',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            yAxisID: 'yPrecip',
+                            order: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { family: 'Zen Maru Gothic', size: 11, weight: 'bold' } }
+                        },
+                        tooltip: {
+                            padding: 10,
+                            bodyFont: { family: 'Zen Maru Gothic' },
+                            titleFont: { family: 'Zen Maru Gothic', weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Zen Maru Gothic', size: 10 } }
+                        },
+                        yPrecip: {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: '降水量 (mm)', font: { size: 10, weight: 'bold' } },
+                            min: 0,
+                            suggestedMax: Math.max(...precip, 200) + 20,
+                            grid: { color: 'rgba(226, 232, 240, 0.6)' },
+                            ticks: { font: { size: 10 } }
+                        },
+                        yTemp: {
+                            type: 'linear',
+                            position: 'right',
+                            title: { display: true, text: '気温 (℃)', font: { size: 10, weight: 'bold' } },
+                            suggestedMin: Math.min(...temps, 0) - 5,
+                            suggestedMax: Math.max(...temps, 15) + 5,
+                            grid: { drawOnChartArea: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                },
+                plugins: [climateHintPlugin]
+            });
+        }
+
+        /* ==================== DECISION TREE LOGIC ==================== */
+        function loadTreeQuestion(targetId = null) {
+            if (targetId) {
+                state.treeCurrentCity = CLIMATE_DATA.find(c => c.id === targetId) || CLIMATE_DATA[0];
+            } else {
+                // 未解放の都市を優先的にピックアップ（現在の都市と連続しないようにする）
+                const candidates = CLIMATE_DATA.filter(d => !state.treeCurrentCity || d.id !== state.treeCurrentCity.id);
+                const lockedList = candidates.filter(d => !state.unlockedCities.has(d.id));
+                
+                if (lockedList.length > 0 && Math.random() < 0.8) {
+                    state.treeCurrentCity = lockedList[Math.floor(Math.random() * lockedList.length)];
+                } else if (candidates.length > 0) {
+                    state.treeCurrentCity = candidates[Math.floor(Math.random() * candidates.length)];
+                } else {
+                    state.treeCurrentCity = CLIMATE_DATA[0];
+                }
+            }
+
+            state.treeCurrentNodeKey = 'start';
+            state.treeHistory = [];
+
+            // 質問エリアを表示し、結果エリアを隠す
+            document.getElementById('tree-question-container').classList.remove('hidden');
+            document.getElementById('tree-result-container').classList.add('hidden');
+            document.getElementById('tree-step-badge').innerText = 'Step 1';
+
+            // Display Info
+            document.getElementById('tree-city-title').innerText = `分析対象都市: ${state.treeCurrentCity.city} (${state.treeCurrentCity.country})`;
+
+            const minTemp = Math.min(...state.treeCurrentCity.temps);
+            const maxTemp = Math.max(...state.treeCurrentCity.temps);
+            const annualRain = state.treeCurrentCity.precip.reduce((a, b) => a + b, 0);
+
+            document.getElementById('metric-min-temp').innerText = `${minTemp} ℃`;
+            document.getElementById('metric-max-temp').innerText = `${maxTemp} ℃`;
+            document.getElementById('metric-annual-rain').innerText = `${annualRain} mm`;
+
+            createClimateChart('treeChart', state.treeCurrentCity.temps, state.treeCurrentCity.precip);
+            renderTreeNode('start');
+        }
+
+        function renderTreeNode(nodeKey) {
+            state.treeCurrentNodeKey = nodeKey;
+            const node = DECISION_TREE[nodeKey];
+
+            document.getElementById('tree-step-badge').innerText = `Step ${state.treeHistory.length + 1}`;
+            document.getElementById('tree-question-title').innerText = node.title;
+            document.getElementById('tree-question-desc').innerText = node.desc;
+
+            const optionsBox = document.getElementById('tree-answers-box');
+            optionsBox.innerHTML = node.options.map((opt) => `
+                <button onclick="handleTreeChoice('${opt.next || ''}', '${opt.result || ''}', '${opt.label}')" 
+                    class="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition font-medium text-xs sm:text-sm text-slate-800 flex items-center justify-between group">
+                    <span>${opt.label}</span>
+                    <i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-emerald-600 transition"></i>
+                </button>
+            `).join('');
+
+            updateTreeHistoryUI();
+            refreshTreeChartHint();
+        }
+
+        function handleTreeChoice(nextKey, resultKey, choiceLabel) {
+            state.treeHistory.push(choiceLabel);
+
+            if (resultKey) {
+                // Final Decision Reached!
+                const isCorrect = resultKey === state.treeCurrentCity.koppen;
+                const questionContainer = document.getElementById('tree-question-container');
+                const resultContainer = document.getElementById('tree-result-container');
+
+                questionContainer.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+                document.getElementById('tree-step-badge').innerText = '判定完了';
+                updateTreeHistoryUI();
+                refreshTreeChartHint();
+
+                if (isCorrect) {
+                    state.score += 150;
+                    state.streak += 1;
+                    const isNewUnlock = !state.unlockedCities.has(state.treeCurrentCity.id);
+                    state.unlockedCities.add(state.treeCurrentCity.id);
+                    confetti({ particleCount: 50, spread: 60 });
+
+                    resultContainer.innerHTML = `
+                        <div class="bg-emerald-50 border border-emerald-300 p-5 rounded-2xl text-center space-y-3">
+                            <div class="w-12 h-12 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                            <h4 class="text-lg font-bold text-emerald-900">判定成功！ 区分: ${resultKey}</h4>
+                            ${isNewUnlock ? `<div class="bg-amber-100 text-amber-900 border border-amber-300 rounded-lg py-1.5 px-3 text-xs font-bold inline-block shadow-sm animate-bounce"><i class="fa-solid fa-unlock mr-1 text-amber-600"></i>🎉 『${state.treeCurrentCity.city}』を図鑑に解放しました！</div>` : ''}
+                            <p class="text-xs text-emerald-700">${state.treeCurrentCity.city} はまさに <strong>${state.treeCurrentCity.koppenName} (${resultKey})</strong> です。</p>
+                            <p class="text-xs bg-white p-3 rounded-xl border border-emerald-200 text-slate-600 text-left">${state.treeCurrentCity.points}</p>
+                            <div class="flex flex-wrap justify-center gap-2 pt-1">
+                                <button onclick="loadTreeQuestion()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">次の都市の判定に挑む</button>
+                                <button onclick="switchMode('atlas')" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition"><i class="fa-solid fa-book-atlas mr-1"></i>図鑑で確認する</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    state.streak = 0;
+                    resultContainer.innerHTML = `
+                        <div class="bg-rose-50 border border-rose-300 p-5 rounded-2xl text-center space-y-3">
+                            <div class="w-12 h-12 bg-rose-500 text-white rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+                                <i class="fa-solid fa-xmark"></i>
+                            </div>
+                            <h4 class="text-lg font-bold text-rose-900">判定不一致... 到達: ${resultKey}</h4>
+                            <p class="text-xs text-rose-700">${state.treeCurrentCity.city} の実際の気候区分は <strong>${state.treeCurrentCity.koppen} (${state.treeCurrentCity.koppenName})</strong> でした。</p>
+                            <p class="text-xs bg-white p-3 rounded-xl border border-rose-200 text-slate-600 text-left">${state.treeCurrentCity.points}</p>
+                            <div class="flex flex-wrap justify-center gap-2 pt-1">
+                                <button onclick="loadTreeQuestion('${state.treeCurrentCity.id}')" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">同じ都市に再挑戦</button>
+                                <button onclick="loadTreeQuestion()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl shadow text-xs transition">別の都市へ進む</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                saveProgress();
+                updateHeaderStats();
+            } else if (nextKey) {
+                renderTreeNode(nextKey);
+            }
+        }
+
+        function updateTreeHistoryUI() {
+            const historyBox = document.getElementById('tree-path-history');
+            historyBox.innerHTML = `
+                <span class="bg-slate-100 px-2 py-1 rounded border border-slate-200">スタート</span>
+                ${state.treeHistory.map(h => `<i class="fa-solid fa-angle-right text-slate-300 my-auto"></i><span class="bg-emerald-50 text-emerald-700 px-2 py-1 rounded border border-emerald-200 font-semibold">${h}</span>`).join('')}
+            `;
+        }
+
+        /* ==================== ATLAS LOGIC ==================== */
+        function renderAtlas(filterGroup = 'ALL') {
+            state.currentAtlasFilter = filterGroup;
+            const grid = document.getElementById('atlas-grid');
+            const filtered = filterGroup === 'ALL' ? CLIMATE_DATA : CLIMATE_DATA.filter(d => d.group === filterGroup);
+
+            grid.innerHTML = filtered.map(item => {
+                const isUnlocked = state.unlockedCities.has(item.id);
+
+                if (isUnlocked) {
+                    return `
+                        <div onclick="openAtlasModal('${item.id}')" class="glass-card rounded-2xl p-5 hover:shadow-xl hover:border-brand-300 transition cursor-pointer flex flex-col justify-between group border-l-4 border-l-emerald-500">
+                            <div>
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-black text-white bg-slate-800 group-hover:bg-brand-600 transition">
+                                        ${item.koppen}
+                                    </span>
+                                    <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"><i class="fa-solid fa-lock-open mr-1"></i>解禁済み</span>
+                                </div>
+                                <h3 class="font-bold text-lg text-slate-800 mb-1 group-hover:text-brand-600 transition">${item.city} <span class="text-xs text-slate-400 font-normal">(${item.country})</span></h3>
+                                <p class="text-xs font-semibold text-brand-600 mb-3">${item.koppenName}</p>
+                                <p class="text-xs text-slate-500 line-clamp-2 mb-4">${item.hint}</p>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500 font-medium">
+                                <span>雨温図カードを見る</span>
+                                <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition text-brand-600"></i>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div onclick="challengeLockedCity('${item.id}')" class="bg-slate-100/90 rounded-2xl p-5 border border-slate-200 cursor-pointer opacity-70 hover:opacity-100 hover:border-slate-300 transition flex flex-col justify-between relative overflow-hidden group">
+                            <div>
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-400 bg-slate-200">
+                                        ???
+                                    </span>
+                                    <span class="text-xs font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded border border-slate-300"><i class="fa-solid fa-lock mr-1 text-slate-400"></i>未解禁</span>
+                                </div>
+                                <h3 class="font-bold text-lg text-slate-600 mb-1">${item.city} <span class="text-xs text-slate-400 font-normal">(${item.country})</span></h3>
+                                <p class="text-xs font-semibold text-slate-400 mb-3">気候区分未解明</p>
+                                <p class="text-xs text-slate-400 line-clamp-2 mb-4">シミュレーターで判定をクリアすると詳細データが開放されます。</p>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-200 flex justify-between items-center text-xs text-brand-600 font-bold group-hover:text-brand-700">
+                                <span><i class="fa-solid fa-play-circle mr-1"></i>判定に挑んで解禁する</span>
+                                <i class="fa-solid fa-chevron-right group-hover:translate-x-1 transition"></i>
+                            </div>
+                        </div>
+                    `;
+                }
+            }).join('');
+        }
+
+        function challengeLockedCity(cityId) {
+            switchMode('tree');
+            loadTreeQuestion(cityId);
+        }
+
+        function filterAtlas(group) {
+            renderAtlas(group);
+        }
+
+        function openAtlasModal(cityId) {
+            const data = CLIMATE_DATA.find(d => d.id === cityId);
+            if (!data || !state.unlockedCities.has(cityId)) return;
+
+            document.getElementById('modal-koppen-tag').innerText = data.koppen;
+            document.getElementById('modal-city-name').innerText = `${data.city} (${data.country}) - ${data.koppenName}`;
+            document.getElementById('modal-判定-point').innerText = data.points;
+            document.getElementById('modal-vegetation').innerText = data.vegetation;
+
+            document.getElementById('atlas-modal').classList.remove('hidden');
+
+            setTimeout(() => {
+                createClimateChart('modalChart', data.temps, data.precip);
+            }, 50);
+        }
+
+        function closeAtlasModal() {
+            document.getElementById('atlas-modal').classList.add('hidden');
+        }
+
+        /* ==================== COMMON UTILS ==================== */
+        function updateHeaderStats() {
+            document.getElementById('score-display').innerText = state.score;
+            document.getElementById('streak-display').innerText = state.streak;
+            document.getElementById('unlocked-display').innerText = `${state.unlockedCities.size}/${CLIMATE_DATA.length}`;
+        }
+
+        function switchMode(mode) {
+            // 1つ目のタブ（「1. ケッペン判定シミュレーター」）を押したとき、上級選択中なら上級画面を開く
+            const resolvedMode = (mode === 'tree' && state.difficulty === 'advanced') ? 'advanced' : mode;
+
+            // Hide all active modes
+            ['tree', 'advanced', 'atlas'].forEach(m => {
+                const el = document.getElementById(`mode-${m}`);
+                if (el) el.classList.add('hidden');
+            });
+
+            ['tree', 'atlas'].forEach(t => {
+                const tabBtn = document.getElementById(`tab-${t}`);
+                if (tabBtn) {
+                    tabBtn.classList.remove('border-brand-600', 'text-brand-600');
+                    tabBtn.classList.add('border-transparent', 'text-slate-500');
+                }
+            });
+
+            // Show target mode
+            document.getElementById(`mode-${resolvedMode}`).classList.remove('hidden');
+            const activeTabKey = (resolvedMode === 'advanced') ? 'tree' : resolvedMode;
+            const activeTab = document.getElementById(`tab-${activeTabKey}`);
+            if (activeTab) {
+                activeTab.classList.remove('border-transparent', 'text-slate-500');
+                activeTab.classList.add('border-brand-600', 'text-brand-600');
+            }
+
+            // Initialize views
+            if (resolvedMode === 'tree' && !state.treeCurrentCity) {
+                loadTreeQuestion();
+            } else if (resolvedMode === 'advanced' && !state.advCurrentCity) {
+                loadAdvancedQuestion();
+            } else if (resolvedMode === 'atlas') {
+                renderAtlas(state.currentAtlasFilter);
+            }
+        }
+
+        window.onload = function() {
+            loadProgress();
+            updateHeaderStats();
+            updateDifficultyUI();
+            switchMode('tree');
+        };
+    </script>
+</body>
+</html>
